@@ -138,9 +138,17 @@ const Tracking = (function () {
     // Unlike utm_*, a click id is not descriptive: it identifies ONE ad
     // click, and it is the join key an uploaded conversion matches on.
     const CLICK_ID_PARAMS = ['gclid', 'wbraid', 'gbraid'];
+    // `?via=<platform>` (2026-12-04): share.js tags every link it shares
+    // with the platform it went out on, so a visit that ARRIVES through a
+    // share is countable per platform. Captured and stripped with the
+    // campaign tags, for the same reason: left in the address bar it would
+    // re-credit the share on every later reload or bookmark. Deliberately
+    // NOT a utm_* value, which would put organic shares in the paid
+    // campaign tables. The server keeps only known platform names.
+    const SHARE_VIA_PARAM = 'via';
     const campaign = (function () {
         const none = { source: null, medium: null, name: null, content: null,
-                       clickId: null, clickIdType: null };
+                       clickId: null, clickIdType: null, shareVia: null };
         if (typeof location === 'undefined') return none;
         let params;
         try { params = new URLSearchParams(location.search || ''); } catch (e) { return none; }
@@ -158,6 +166,7 @@ const Tracking = (function () {
             content: take('utm_content'),
             clickId: null,
             clickIdType: null,
+            shareVia: take(SHARE_VIA_PARAM, 20),
         };
         // First match wins; auto-tagging only ever sends one, and a URL
         // carrying two is hand-assembled or a probe.
@@ -166,7 +175,7 @@ const Tracking = (function () {
             if (v) { out.clickId = v; out.clickIdType = CLICK_ID_PARAMS[i]; break; }
         }
         if (!out.source && !out.medium && !out.name && !out.content
-                && !out.clickId) return none;
+                && !out.clickId && !out.shareVia) return none;
         // Click ids are stripped for the SAME reason utm_* are, and it
         // matters MORE here: a bookmarked or shared landing URL still
         // carrying ?gclid= would re-capture that id on every later visit,
@@ -175,7 +184,7 @@ const Tracking = (function () {
         // attribution one-conversion-per-click.
         function strip() {
             try {
-                CAMPAIGN_PARAMS.concat(CLICK_ID_PARAMS)
+                CAMPAIGN_PARAMS.concat(CLICK_ID_PARAMS, [SHARE_VIA_PARAM])
                     .forEach(function (k) { params.delete(k); });
                 const q = params.toString();
                 history.replaceState(null, '',
@@ -458,6 +467,9 @@ const Tracking = (function () {
             // an unpaired one rather than storing an unusable id.
             clickId:         campaign.clickId,
             clickIdType:     campaign.clickIdType,
+            // Platform of the shared link this visit arrived through
+            // (?via=), or null. See SHARE_VIA_PARAM.
+            shareVia:        campaign.shareVia,
         };
         // Impression record, fired now and NOT gated on the visit POST
         // answering: a load that never interacts is exactly what that
@@ -487,6 +499,10 @@ const Tracking = (function () {
                 // is unattributable.
                 clickId:         payload.clickId,
                 clickIdType:     payload.clickIdType,
+                // Same reasoning for share arrivals: someone who opens a
+                // shared link and leaves without touching a tile only
+                // exists as a load row.
+                shareVia:        payload.shareVia,
             });
         }
         // keepalive so the row is created (and stamped with clientUuid)

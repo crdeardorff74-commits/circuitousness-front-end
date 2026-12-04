@@ -25,13 +25,20 @@ const Share = (function () {
     const DISMISSED_LS_KEY       = PROJECT_SLUG + '_share_dismissed';
     const FINISH_COUNT_LS_KEY    = PROJECT_SLUG + '_share_finish_count';
 
-    function getShareUrl() {
+    // `?via=<platform>` (2026-12-04) marks a visit that ARRIVES through a
+    // shared link, so the admin can count inbound share visits per platform
+    // alongside the outbound share clicks. tracking.js reads it on landing,
+    // sends it as `shareVia`, and strips it from the address bar. Values
+    // must stay in step with SHARE_VIA_PLATFORMS in the back-end's app.py,
+    // which drops anything else.
+    function getShareUrl(platform) {
         // Canonical share URL from config.js. window.location is the opaque
         // CDN URL inside itch's iframe, so always prefer the fixed URL.
         // if (typeof SHARE_URL !== 'undefined' && SHARE_URL) return SHARE_URL;
         // if (typeof window === 'undefined' || !window.location) return '';
         // return window.location.origin + window.location.pathname;
-		return 'https://circuitousness.official-intelligence.art';
+        const base = 'https://circuitousness.official-intelligence.art/';
+        return platform ? base + '?via=' + encodeURIComponent(platform) : base;
     }
     function getShareText() {
         if (typeof I18n !== 'undefined' && I18n.t) return I18n.t('share.text');
@@ -77,7 +84,7 @@ const Share = (function () {
 
     function handleClick(platform, ev, kind) {
         if (ev && ev.preventDefault) ev.preventDefault();
-        const url   = getShareUrl();
+        const url   = getShareUrl(platform);
         const text  = getShareText();
         // Record the click immediately, tagged by source: 'popup' = the
         // "Enjoying it?" prompt, 'score' = the game-over / "Solved!" cards,
