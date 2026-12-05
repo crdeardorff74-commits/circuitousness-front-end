@@ -31,7 +31,8 @@
  *      localhost and file:// for free.
  *   3. NOT INSTALLED. An ad click ALWAYS lands in a browser tab, never
  *      inside an installed PWA or the Play TWA shell — so suppressing
- *      standalone display mode costs literally zero conversions, and it
+ *      installed display modes (fullscreen, which is what the manifest
+ *      asks for, and standalone) costs literally zero conversions, and it
  *      keeps advertising code out of the Play Store build. That is not
  *      a nicety: a TWA loads this live origin (see PLAY_STORE.md, "the
  *      trap"), so without this gate a web-only change would silently
@@ -84,11 +85,21 @@ const Ads = (() => {
     }
 
     // ── Gate 3: not an installed app ─────────────────────────────────
+    // ⚠ The manifest says "display": "fullscreen", so an installed Android
+    // app matches `(display-mode: fullscreen)`, NOT `standalone`. Until
+    // 2026-12-05 only standalone was checked, so the tag loaded in the
+    // installed app while privacy.html said it didn't. Both modes are
+    // checked now, plus iOS's navigator.standalone and the Play TWA's
+    // android-app:// referrer. (A desktop tab already in F11 fullscreen at
+    // load also reads as installed; that over-blocks, the cheap direction.)
     function isInstalled() {
         try {
             if (navigator.standalone === true) return true;   // iOS home-screen
-            return window.matchMedia
-                && window.matchMedia('(display-mode: standalone)').matches;
+            if (typeof document !== 'undefined' &&
+                String(document.referrer || '').indexOf('android-app://') === 0) return true;  // Play TWA
+            if (!window.matchMedia) return false;
+            return window.matchMedia('(display-mode: standalone)').matches ||
+                   window.matchMedia('(display-mode: fullscreen)').matches;
         } catch (e) { return false; }
     }
 
