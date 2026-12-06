@@ -1095,7 +1095,19 @@
                     <div class="soundtrack-section">
                         <div class="soundtrack-heading">Soundtrack Available On</div>
                         <div class="soundtrack-links">
-                            <a data-credit-link="suno-digeratist" href="https://suno.com/@digeratist" target="_blank" rel="noopener" class="soundtrack-link">
+                            <!-- Digeratist: The Soundtracks, the music app (Ryan, 2026-12-06). The
+                                 wordmark matches the app's header: both lines stretched to one width
+                                 (SVG textLength), title font hotlinked from the app. Hidden on
+                                 CrazyGames (the app links to the games' own sites); Suno stays there. -->
+                            <a data-credit-link="digeratist-app" href="https://digeratist.official-intelligence.art/?via=circuitousness" target="_blank" rel="noopener" class="soundtrack-link digeratist-link cg-hide" aria-label="Digeratist: The Soundtracks">
+                                <img class="digeratist-icon" src="https://digeratist.official-intelligence.art/icons/icon-192x192.png" alt="" loading="lazy">
+                                <svg class="digeratist-wordmark" viewBox="0 0 200 62" aria-hidden="true">
+                                    <defs><linearGradient id="digeratistIce" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#f1f0ff"/><stop offset="1" stop-color="#bfe9ff"/></linearGradient></defs>
+                                    <text x="1" y="38" textLength="198" lengthAdjust="spacingAndGlyphs" font-family="'Bebas Neue', Impact, 'Arial Narrow', sans-serif" font-size="46" fill="url(#digeratistIce)">DIGERATIST</text>
+                                    <text x="1" y="58" textLength="198" lengthAdjust="spacingAndGlyphs" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-weight="500" font-size="16" fill="#3de0ff">THE SOUNDTRACKS</text>
+                                </svg>
+                            </a>
+                            <a data-credit-link="suno-digeratist" href="https://suno.com/@digeratist" target="_blank" rel="noopener" class="soundtrack-link cg-only">
                                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
                                 Suno
                             </a>
@@ -1585,7 +1597,7 @@
     </div>
 
     <!-- PAGE_VERSION must match APP_VERSION in sw.js — mismatch causes a refresh loop -->
-    <script>var PAGE_VERSION = '1.90';</script>
+    <script>var PAGE_VERSION = '1.91';</script>
     <!-- Ordered script loader. On localhost ONLY we append a cache-bust query so
          iterative JS edits show up without a hard-reload (mirrors the SW's
          localhost cache bypass in sw.js). In production the srcs stay plain +

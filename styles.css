@@ -5985,3 +5985,17 @@ html.dbgHidden #mosaicEditor.visible { display: flex; }
     #mosaicEditor .meSideCol    { border-top:    1px solid rgba(255, 255, 255, 0.12); }
     #meBoardWrap { min-height: 40vh; }
 }
+
+/* Credits: the Digeratist: The Soundtracks wordmark link (2026-12-06).
+   Bebas Neue comes from the app's own site (its _headers allow it
+   cross-origin); without it the SVG falls back and still fits the width. */
+@font-face {
+    font-family: 'Bebas Neue';
+    font-style: normal; font-weight: 400; font-display: swap;
+    src: url('https://digeratist.official-intelligence.art/fonts/BebasNeue-latin.woff2') format('woff2');
+}
+.soundtrack-link.digeratist-link { gap: 0.7em; padding: 0.55em 1.1em 0.55em 0.6em; border-radius: 1em; }
+.soundtrack-link .digeratist-icon { width: 3em; height: 3em; border-radius: 0.6em; object-fit: cover; flex-shrink: 0; }
+.soundtrack-link svg.digeratist-wordmark { width: auto; height: 3em; overflow: visible; }
+/* On CrazyGames the Suno link stands in; .cg-only's 'revert' would make it inline. */
+html.is-crazygames .soundtrack-link.cg-only { display: flex !important; }
