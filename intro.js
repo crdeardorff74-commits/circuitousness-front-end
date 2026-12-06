@@ -504,10 +504,13 @@ const Intro = (() => {
             const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
             // Running inside the installed app (incl. a Play Store TWA, which
             // launches in standalone/fullscreen display mode) → nothing to
-            // suggest. Also skip when already fullscreen, or on desktop
-            // (those users handle fullscreen via F11).
+            // suggest. Also skip when already fullscreen.
+            // Desktop (no touch) gets the one-click Install button only when
+            // the browser offers one (Chrome/Edge fire beforeinstallprompt);
+            // it never gets the "Add to Home Screen" text — that's phone
+            // advice, and desktop users have F11 for fullscreen.
             const isTWA = document.referrer.startsWith('android-app://');
-            if (isStandalone || isFullscreen || isTWA || !isTouch) return;
+            if (isStandalone || isFullscreen || isTWA) return;
             const ua = navigator.userAgent;
             const isIOS = /iphone|ipad|ipod/i.test(ua)
                 || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 2);
@@ -538,6 +541,8 @@ const Intro = (() => {
                         hint.style.display = 'none';
                     });
                     hint.appendChild(btn);
+                } else if (!isTouch) {
+                    return;   // desktop without an install prompt: show nothing
                 } else {
                     hint.innerHTML = isIOS ? t('intro.fullscreenHint.ios')
                         : isAndroid ? t('intro.fullscreenHint.android')
