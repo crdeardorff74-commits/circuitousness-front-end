@@ -7,7 +7,7 @@
 // Do NOT add DOM/window references to config.js — it must stay worker-safe.
 importScripts('/config.js');
 
-const APP_VERSION = '1.91';
+const APP_VERSION = '1.92';
 const CACHE_NAME = `${PROJECT_SLUG}-v${APP_VERSION}`;
 
 const CORE_ASSETS = [
@@ -16,6 +16,7 @@ const CORE_ASSETS = [
     '/styles.css',
     '/platform-redirect.js',
     '/config.js',
+    '/audience.js',
     '/i18n.js',
     '/controls-config.js',
     '/gamepad.js',

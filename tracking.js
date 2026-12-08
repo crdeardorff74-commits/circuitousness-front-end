@@ -184,9 +184,14 @@ const Tracking = (function () {
         // attribution one-conversion-per-click.
         function strip() {
             try {
+                // Rebuilt from the LIVE address bar, not the `params`
+                // snapshot above: this runs deferred, and anything else
+                // that stripped its own param meanwhile (audience.js's
+                // ?aud=) must not be written back.
+                const live = new URLSearchParams(location.search || '');
                 CAMPAIGN_PARAMS.concat(CLICK_ID_PARAMS, [SHARE_VIA_PARAM])
-                    .forEach(function (k) { params.delete(k); });
-                const q = params.toString();
+                    .forEach(function (k) { live.delete(k); });
+                const q = live.toString();
                 history.replaceState(null, '',
                     location.pathname + (q ? '?' + q : '') + (location.hash || ''));
             } catch (e) { /* no replaceState (file://, sandbox) — capture still stands */ }
@@ -470,6 +475,9 @@ const Tracking = (function () {
             // Platform of the shared link this visit arrived through
             // (?via=), or null. See SHARE_VIA_PARAM.
             shareVia:        campaign.shareVia,
+            // Sticky audience tag (?aud=, audience.js), or null for
+            // general traffic.
+            audience:        (typeof Audience !== 'undefined' && Audience.get()) || null,
         };
         // Impression record, fired now and NOT gated on the visit POST
         // answering: a load that never interacts is exactly what that
@@ -503,6 +511,7 @@ const Tracking = (function () {
                 // shared link and leaves without touching a tile only
                 // exists as a load row.
                 shareVia:        payload.shareVia,
+                audience:        payload.audience,
             });
         }
         // keepalive so the row is created (and stamped with clientUuid)

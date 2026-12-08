@@ -170,6 +170,11 @@
          load would re-declare its consts and throw. -->
     <script>(function(){var dev=location.hostname==='localhost'||location.hostname==='127.0.0.1';document.write('<script src="config.js'+(dev?'?t='+Date.now():'')+'"><\/script>');})();</script>
 
+    <!-- Audience tag (?aud=<tag>, 2026-12-08): right after config.js and
+         before ads/analytics/tracking, which read Audience.get(). It
+         captures and strips its own param from the address bar. -->
+    <script>(function(){var dev=location.hostname==='localhost'||location.hostname==='127.0.0.1';document.write('<script src="audience.js'+(dev?'?t='+Date.now():'')+'"><\/script>');})();</script>
+
     <!-- Google Ads conversion tag loader. Loaded HERE, in the head and
          immediately after config.js (which it reads GOOGLE_ADS_ID and
          PROJECT_SLUG from), for one reason: gtag.js reads the ad click id
@@ -1597,7 +1602,7 @@
     </div>
 
     <!-- PAGE_VERSION must match APP_VERSION in sw.js — mismatch causes a refresh loop -->
-    <script>var PAGE_VERSION = '1.91';</script>
+    <script>var PAGE_VERSION = '1.92';</script>
     <!-- Ordered script loader. On localhost ONLY we append a cache-bust query so
          iterative JS edits show up without a hard-reload (mirrors the SW's
          localhost cache bypass in sw.js). In production the srcs stay plain +
