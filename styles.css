@@ -5997,5 +5997,8 @@ html.dbgHidden #mosaicEditor.visible { display: flex; }
 .soundtrack-link.digeratist-link { gap: 0.7em; padding: 0.55em 1.1em 0.55em 0.6em; border-radius: 1em; }
 .soundtrack-link .digeratist-icon { width: 3em; height: 3em; border-radius: 0.6em; object-fit: cover; flex-shrink: 0; }
 .soundtrack-link svg.digeratist-wordmark { width: auto; height: 3em; overflow: visible; }
+/* Per-song credits buttons: the app icon at the Suno glyph's size, so the
+   pill matches the Suno one it replaces (Ryan, 2026-12-08). */
+.soundtrack-link .digeratist-icon.song-icon { width: 1.6em; height: 1.6em; border-radius: 0.35em; }
 /* On CrazyGames the Suno link stands in; .cg-only's 'revert' would make it inline. */
 html.is-crazygames .soundtrack-link.cg-only { display: flex !important; }
