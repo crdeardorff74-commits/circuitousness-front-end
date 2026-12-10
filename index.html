@@ -350,6 +350,8 @@
              left corner so it doesn't fight the timer/HINT/QUIT row at top.
              Mirrors TANTЯO's pattern: ⏮ / ⏯ / ⏭ controls + song label. -->
         <div id="nowPlaying">
+            <!-- × : sets Settings > Music to None (title set by music.js, i18n nowPlaying.musicOff). -->
+            <button id="nowPlayingClose" type="button" aria-label="Turn music off">×</button>
             <div id="nowPlayingLabel">♪ NOW PLAYING ♪</div>
             <div id="nowPlayingTitle"></div>
             <!-- The line being sung, when the song has timed lyrics and
@@ -1624,7 +1626,7 @@
     </div>
 
     <!-- PAGE_VERSION must match APP_VERSION in sw.js — mismatch causes a refresh loop -->
-    <script>var PAGE_VERSION = '1.95';</script>
+    <script>var PAGE_VERSION = '1.96';</script>
     <!-- Ordered script loader. On localhost ONLY we append a cache-bust query so
          iterative JS edits show up without a hard-reload (mirrors the SW's
          localhost cache bypass in sw.js). In production the srcs stay plain +

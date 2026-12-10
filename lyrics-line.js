@@ -40,6 +40,9 @@ const LyricsLine = (() => {
     // long after its last word (or its start, when it has no word times).
     const HOLD_AFTER_WORD_S = 2.5;
     const HOLD_AFTER_LINE_S = 6;
+    // The lit (blue) word fades to sung white this long after it starts,
+    // rather than staying lit until the next word (Digeratist's WORD_HOLD_S).
+    const WORD_LIT_S = 1;
     const TICK_MS = 100;
 
     let storageKey = null;
@@ -126,7 +129,7 @@ const LyricsLine = (() => {
     let lines = null;        // its prepared lines, once fetched
     let shown = false;       // the song's first line has been sung (onShowChange state)
     let lineIdx = -2;        // the line rendered now (-1 = none)
-    let wordIdx = -2;
+    let wordState = -2;      // current word index * 2, + 1 once its lit time is over
     let spans = [];
 
     function setShown(on) {
@@ -136,7 +139,7 @@ const LyricsLine = (() => {
     }
 
     function render(idx, line) {
-        lineIdx = idx; wordIdx = -2;
+        lineIdx = idx; wordState = -2;
         el.textContent = '';
         spans = [];
         if (!line) { el.classList.remove('ll-on'); return; }
@@ -178,12 +181,15 @@ const LyricsLine = (() => {
         const idx = lineAt(lines, t);
         if (idx !== lineIdx) render(idx, idx >= 0 ? lines[idx] : null);
         if (idx < 0 || !spans.length) return;
-        const wi = wordAt(lines[idx], t);
-        if (wi === wordIdx) return;
-        wordIdx = wi;
+        const line = lines[idx];
+        const wi = wordAt(line, t);
+        const faded = wi >= 0 && t - line.w[wi] >= WORD_LIT_S;
+        const state = wi * 2 + (faded ? 1 : 0);
+        if (state === wordState) return;
+        wordState = state;
         spans.forEach((s, i) => {
-            s.classList.toggle('ll-sung', i < wi);
-            s.classList.toggle('ll-now', i === wi);
+            s.classList.toggle('ll-sung', i < wi || (i === wi && faded));
+            s.classList.toggle('ll-now', i === wi && !faded);
         });
     }
 

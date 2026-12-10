@@ -1550,14 +1550,18 @@ const Music = (function () {
         if (prevBtn)  prevBtn.addEventListener('click',  function () { Music.skipPrev(); });
         if (nextBtn)  nextBtn.addEventListener('click',  function () { Music.skipNext(); });
         if (pauseBtn) pauseBtn.addEventListener('click', function () { Music.togglePause(); });
+        // × in the corner: music off, the same as Settings > Music > None.
+        const closeBtn = document.getElementById('nowPlayingClose');
+        if (closeBtn) closeBtn.addEventListener('click', function () {
+            if (typeof Settings !== 'undefined' && Settings.setMusicMode) Settings.setMusicMode('none');
+        });
 
         const controlsEl = document.getElementById('nowPlayingControls');
 
-        // The sung line (lyrics-line.js). Its row is in the box whenever
-        // Show lyrics is on, empty between lines and for songs without
-        // timed lyrics, so the box's height (which Render.resize reserves
-        // under the grid) never changes as songs come and go. .has-lyrics
-        // only widens the box, so lines don't make it jump sideways.
+        // The sung line (lyrics-line.js). Its row takes no space until the
+        // song's first line is sung (.has-lyrics, which also widens the box
+        // so lines don't make it jump sideways); the box's height changes
+        // then, so the grid's bottom reserve is re-measured.
         const lyricsEl = document.getElementById('nowPlayingLyrics');
         if (lyricsEl && typeof LyricsLine !== 'undefined') {
             LyricsLine.attach(lyricsEl, {
@@ -1567,10 +1571,10 @@ const Music = (function () {
                     const s = Music.getCurrentSong();
                     return s ? { key: s.id, lyrics: s.lyrics, time: Music.getCurrentTime() } : null;
                 },
-                onShowChange: function (on) { el.classList.toggle('has-lyrics', on); },
-                // Switching the setting adds/removes the row: re-reserve.
-                onEnabledChange: function () {
-                    if (typeof Render !== 'undefined' && Render.resize) Render.resize();
+                onShowChange: function (on) {
+                    el.classList.toggle('has-lyrics', on);
+                    if (el.classList.contains('visible') &&
+                        typeof Render !== 'undefined' && Render.resize) Render.resize();
                 },
             });
         }
@@ -1600,6 +1604,10 @@ const Music = (function () {
                 el.classList.add('visible');
                 titleEl.textContent = song.name || '';
                 if (pauseBtn) pauseBtn.textContent = paused ? '▶' : '⏸';
+                if (closeBtn && typeof I18n !== 'undefined') {
+                    closeBtn.title = I18n.t('nowPlaying.musicOff');
+                    closeBtn.setAttribute('aria-label', closeBtn.title);
+                }
                 if (controlsEl) controlsEl.style.display = replayActive ? 'none' : '';
             } else {
                 el.classList.remove('visible');

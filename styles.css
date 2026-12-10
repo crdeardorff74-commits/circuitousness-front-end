@@ -307,7 +307,27 @@ body {
     pointer-events: none;
 }
 #nowPlaying.visible { display: flex; flex-direction: column; gap: clamp(0.15rem, 0.45vmin, 0.3rem); }
+/* Subtle × in the top-right corner: music off (Settings > Music > None).
+   Clickable although the box is pointer-transparent (see #nowPlaying). */
+#nowPlayingClose {
+    position: absolute;
+    top: 0.1em;
+    right: 0.25em;
+    padding: 0 0.2em;
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.28);
+    font-size: 1.1em;
+    line-height: 1;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: color 0.15s ease;
+}
+#nowPlayingClose:hover, #nowPlayingClose:focus-visible { color: rgba(255, 255, 255, 0.85); }
 #nowPlayingLabel {
+    /* Room on both sides for the corner × even when a short title leaves
+       the chip only as wide as this label. */
+    padding: 0 1.4em;
     color: rgba(255, 215, 0, 0.6);
     font-size: 0.85em;
     letter-spacing: 0.1em;
@@ -322,11 +342,14 @@ body {
     white-space: nowrap;
     text-align: center;
 }
-/* The sung line (lyrics-line.js). Always one line tall while Show lyrics
-   is on, even empty, so the box's height (reserved under the grid by
-   Render.resize) doesn't change between lines or songs. Long lines
+/* The sung line (lyrics-line.js). Collapsed (no space) for songs without
+   timed lyrics, with Show lyrics off, and until a song's first line is
+   sung (.has-lyrics, Ryan 2026-12-10); from then on one line tall, even
+   between lines, so the box doesn't resize line by line. Long lines
    ellipsize rather than wrap, for the same reason. */
-#nowPlayingLyrics {
+#nowPlayingLyrics { display: none; }
+#nowPlaying.has-lyrics #nowPlayingLyrics {
+    display: block;
     min-height: 1.2em;
     color: rgba(224, 224, 224, 0.55);
     font-style: italic;
@@ -337,8 +360,8 @@ body {
     opacity: 0;
     transition: opacity 0.25s ease;
 }
-#nowPlayingLyrics.ll-on { opacity: 1; }
-#nowPlayingLyrics span { transition: color 0.6s ease, text-shadow 0.6s ease; }
+#nowPlaying.has-lyrics #nowPlayingLyrics.ll-on { opacity: 1; }   /* must outrank the rule above */
+#nowPlayingLyrics span { transition: color 0.9s ease, text-shadow 0.9s ease; }   /* lit word fades to white */
 #nowPlayingLyrics span.ll-sung { color: #e0e0e0; }
 #nowPlayingLyrics span.ll-now {
     color: #7ff3ff;
