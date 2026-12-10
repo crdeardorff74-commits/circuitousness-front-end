@@ -1,0 +1,218 @@
+/**
+ * LyricsLine — the line being sung in the current song, one line at a time,
+ * in a game's now-playing box (added 2026-12-10).
+ *
+ * A slimmed-down copy of Digeratist's lyrics engine (digeratist-front-end/
+ * lyrics.js): same data, same timing rules, but only the current line is
+ * shown, never the whole text. Its words light up as they're sung when the
+ * line has word times.
+ *
+ * SHARED VERBATIM between the game front-ends (tantro, circuitousness), like
+ * audience.js: change one, copy it to the others.
+ *
+ * Data: the songs API marks each song `lyrics` (2 = timed, 1 = words only,
+ * 0/absent = none). Only timed songs are fetched, from
+ * AUTH_API/api/digeratist/lyrics/<key> as [{ x, t, w? }, { x: '' }, ...]
+ * (see official-intelligence-api/lyrics.py).
+ *
+ * Use:  LyricsLine.attach(el, { source, onShowChange, storageKey })
+ *   el            the element the line is written into
+ *   source()      → { key, lyrics, time } for the song playing now and its
+ *                   position in seconds, or null when nothing is shown
+ *   onShowChange(on)  optional: called when the song starts or stops having
+ *                   lyrics to show (the game adds/removes a class)
+ *   onEnabledChange(on)  optional: the setting was switched (the element
+ *                   itself is hidden while it's off)
+ *   storageKey    localStorage key of the on/off setting (on by default);
+ *                   passed in because TANTЯO has no PROJECT_SLUG.
+ * The setting is kept here: isEnabled / setEnabled. A game that wires its
+ * toggle before the box exists calls setStorageKey(key) first.
+ */
+const LyricsLine = (() => {
+    // Timing rules, as in Digeratist's lyrics.js (see the reasons there).
+    const LEAD_S = 0.15;          // a line lights this early: the eye is slower than the ear
+    const WORD_LEAD_S = 0.05;
+    const WORD_GAP_MAX_S = 4;     // a word this far after the one before was misheard by the aligner
+    const WORD_STEP_S = 0.4;
+    const CRAM_S = 0.5;           // a line this close before the next was never sung there
+    // Only one line shows, so it has to go away in instrumental breaks: this
+    // long after its last word (or its start, when it has no word times).
+    const HOLD_AFTER_WORD_S = 2.5;
+    const HOLD_AFTER_LINE_S = 6;
+    const TICK_MS = 100;
+
+    let storageKey = null;
+    let enabled = true;
+
+    const cache = new Map();      // key → Promise<lines | null>
+
+    function fetchLines(key) {
+        if (!cache.has(key)) {
+            const p = fetch(`${AppConfig.AUTH_API}/api/digeratist/lyrics/${encodeURIComponent(key)}`)
+                .then((r) => (r.ok ? r.json() : null))
+                .then((d) => (d && Array.isArray(d.lines) ? d.lines : null))
+                .catch(() => { cache.delete(key); return null; });   // offline: try again next time
+            cache.set(key, p);
+        }
+        return cache.get(key);
+    }
+
+    function crammed(lines) {
+        const out = new Set();
+        let prev = -1;
+        for (let i = 0; i < lines.length; i++) {
+            const l = lines[i];
+            if (!l.x || l.t == null) continue;
+            if (prev >= 0 && l.t - lines[prev].t < CRAM_S) out.add(prev);
+            prev = i;
+        }
+        return out;
+    }
+
+    /** The timed lines worth showing, in order, each with its word times cleaned up. */
+    function prepare(lines) {
+        const cram = crammed(lines);
+        const out = [];
+        for (let i = 0; i < lines.length; i++) {
+            const l = lines[i];
+            if (!l.x || l.t == null || cram.has(i)) continue;
+            const words = l.x.split(/\s+/).filter(Boolean);
+            out.push({ x: l.x, t: l.t, words, w: wordTimes(l, words) });
+        }
+        return out;
+    }
+
+    function wordTimes(line, words) {
+        if (!Array.isArray(line.w) || line.w.length !== words.length) return null;
+        const w = line.w.slice();
+        const gaps = [];
+        for (let i = 1; i < w.length; i++) {
+            const g = w[i] - w[i - 1];
+            if (g > 0 && g <= WORD_GAP_MAX_S) gaps.push(g);
+        }
+        gaps.sort((a, b) => a - b);
+        const step = gaps.length ? gaps[gaps.length >> 1] : WORD_STEP_S;
+        for (let i = 1; i < w.length; i++) {
+            if (w[i] - w[i - 1] > WORD_GAP_MAX_S) w[i] = w[i - 1] + step;
+        }
+        return w;
+    }
+
+    /** Index of the line on show at t seconds, or -1 (before the first, or in a break). */
+    function lineAt(lines, t) {
+        let idx = -1;
+        for (let i = 0; i < lines.length; i++) {
+            if (lines[i].t - LEAD_S <= t) idx = i; else break;
+        }
+        if (idx < 0) return -1;
+        const l = lines[idx];
+        const end = l.w ? l.w[l.w.length - 1] + HOLD_AFTER_WORD_S : l.t + HOLD_AFTER_LINE_S;
+        return t <= end ? idx : -1;
+    }
+
+    function wordAt(line, t) {
+        let idx = -1;
+        if (!line.w) return idx;
+        for (let i = 0; i < line.w.length; i++) {
+            if (line.w[i] - WORD_LEAD_S <= t) idx = i; else break;
+        }
+        return idx;
+    }
+
+    // --- Display -------------------------------------------------------
+    let el = null, getSource = null, onShowChange = null, onEnabledChange = null, timer = null;
+    let songKey = null;      // the song the lines belong to
+    let lines = null;        // its prepared lines, once fetched
+    let shown = false;       // the song has lyrics on show (onShowChange state)
+    let lineIdx = -2;        // the line rendered now (-1 = none)
+    let wordIdx = -2;
+    let spans = [];
+
+    function setShown(on) {
+        if (on === shown) return;
+        shown = on;
+        if (onShowChange) { try { onShowChange(on); } catch (e) {} }
+    }
+
+    function render(idx, line) {
+        lineIdx = idx; wordIdx = -2;
+        el.textContent = '';
+        spans = [];
+        if (!line) { el.classList.remove('ll-on'); return; }
+        if (line.w) {
+            line.words.forEach((word, i) => {
+                if (i) el.appendChild(document.createTextNode(' '));
+                const s = document.createElement('span');
+                s.textContent = word;
+                el.appendChild(s);
+                spans.push(s);
+            });
+        } else {
+            el.textContent = line.x;
+        }
+        // Restart the fade-in for each new line.
+        el.classList.remove('ll-on');
+        void el.offsetWidth;
+        el.classList.add('ll-on');
+    }
+
+    function tick() {
+        const src = enabled ? getSource() : null;
+        const key = src && src.lyrics === 2 ? src.key : null;
+        if (key !== songKey) {
+            songKey = key; lines = null;
+            render(-1, null);
+            setShown(false);
+            if (key) {
+                fetchLines(key).then((ls) => {
+                    if (songKey !== key || !ls) return;
+                    lines = prepare(ls);
+                    setShown(lines.length > 0);
+                });
+            }
+        }
+        if (!lines || !lines.length || !src) return;
+        const t = src.time || 0;
+        const idx = lineAt(lines, t);
+        if (idx !== lineIdx) render(idx, idx >= 0 ? lines[idx] : null);
+        if (idx < 0 || !spans.length) return;
+        const wi = wordAt(lines[idx], t);
+        if (wi === wordIdx) return;
+        wordIdx = wi;
+        spans.forEach((s, i) => {
+            s.classList.toggle('ll-sung', i < wi);
+            s.classList.toggle('ll-now', i === wi);
+        });
+    }
+
+    function attach(target, opts) {
+        opts = opts || {};
+        el = target; getSource = opts.source; onShowChange = opts.onShowChange || null;
+        onEnabledChange = opts.onEnabledChange || null;
+        if (opts.storageKey) setStorageKey(opts.storageKey);
+        if (!el || typeof getSource !== 'function') return;
+        el.classList.add('lyrics-line');
+        el.setAttribute('aria-hidden', 'true');   // the music isn't read out either
+        el.hidden = !enabled;
+        if (!timer) timer = setInterval(tick, TICK_MS);
+    }
+
+    function setStorageKey(key) {
+        if (!key || key === storageKey) return;
+        storageKey = key;
+        try { enabled = localStorage.getItem(storageKey) !== 'false'; } catch (e) {}
+    }
+
+    function isEnabled() { return enabled; }
+    function setEnabled(v) {
+        enabled = !!v;
+        if (storageKey) {
+            try { localStorage.setItem(storageKey, enabled ? 'true' : 'false'); } catch (e) {}
+        }
+        if (el) el.hidden = !enabled;
+        if (el && getSource) tick();
+        if (onEnabledChange) { try { onEnabledChange(enabled); } catch (e) {} }
+    }
+
+    return { attach, setStorageKey, isEnabled, setEnabled, lineAt, wordAt, prepare };
+})();

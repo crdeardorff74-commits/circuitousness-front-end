@@ -322,6 +322,33 @@ body {
     white-space: nowrap;
     text-align: center;
 }
+/* The sung line (lyrics-line.js). Always one line tall while Show lyrics
+   is on, even empty, so the box's height (reserved under the grid by
+   Render.resize) doesn't change between lines or songs. Long lines
+   ellipsize rather than wrap, for the same reason. */
+#nowPlayingLyrics {
+    min-height: 1.2em;
+    color: rgba(224, 224, 224, 0.55);
+    font-style: italic;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+#nowPlayingLyrics.ll-on { opacity: 1; }
+#nowPlayingLyrics span { transition: color 0.6s ease, text-shadow 0.6s ease; }
+#nowPlayingLyrics span.ll-sung { color: #e0e0e0; }
+#nowPlayingLyrics span.ll-now {
+    color: #7ff3ff;
+    text-shadow: 0 0 0.4em rgba(127, 243, 255, 0.6);
+    transition: color 0.08s ease, text-shadow 0.08s ease;
+}
+/* A song with lyrics widens the box so most lines fit without it
+   resizing line by line. */
+#nowPlaying.has-lyrics { min-width: min(30em, calc(100vw - 1.5rem)); }
+
 #nowPlayingControls {
     display: flex;
     gap: clamp(0.15rem, 0.45vmin, 0.3rem);

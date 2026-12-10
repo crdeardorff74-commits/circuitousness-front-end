@@ -294,7 +294,8 @@ const Music = (function () {
                                 filename:     twin.filename,
                                 position:     r.position,
                                 explicit:     false,
-                                instrumental: !!twin.instrumental
+                                instrumental: !!twin.instrumental,
+                                lyrics:       twin.lyrics | 0
                             });
                         }
                         continue;
@@ -368,7 +369,9 @@ const Music = (function () {
         });
         return copy.map(function (r) {
             return { id: r.key, name: r.label, url: MUSIC_BASE_URL + r.filename,
-                     instrumental: !!r.instrumental };
+                     instrumental: !!r.instrumental,
+                     // 2 = timed lyrics: the now-playing box shows the sung line (lyrics-line.js).
+                     lyrics: r.lyrics | 0 };
         });
     }
 
@@ -1203,6 +1206,8 @@ const Music = (function () {
     function isPaused()       { return paused; }
     function isPlaying()      { return shouldPlay && !muted && !paused && !!currentSong; }
     function getCurrentSong() { return currentSong; }
+    // Position in the current song, for the sung lyric line (lyrics-line.js).
+    function getCurrentTime() { return (audio && currentSong) ? (audio.currentTime || 0) : 0; }
     function getVolume()      { return volume; }
     // Output volume = player's setting, hard-floored to 0 while the
     // platform (CrazyGames container) has the game muted.
@@ -1508,6 +1513,7 @@ const Music = (function () {
         setVolume:             setVolume,
         getVolume:             getVolume,
         getCurrentSong:        getCurrentSong,
+        getCurrentTime:        getCurrentTime,
         setOnSongChange:        setOnSongChange,
         addSongChangeListener:    addSongChangeListener,
         removeSongChangeListener: removeSongChangeListener,
@@ -1546,6 +1552,29 @@ const Music = (function () {
         if (pauseBtn) pauseBtn.addEventListener('click', function () { Music.togglePause(); });
 
         const controlsEl = document.getElementById('nowPlayingControls');
+
+        // The sung line (lyrics-line.js). Its row is in the box whenever
+        // Show lyrics is on, empty between lines and for songs without
+        // timed lyrics, so the box's height (which Render.resize reserves
+        // under the grid) never changes as songs come and go. .has-lyrics
+        // only widens the box, so lines don't make it jump sideways.
+        const lyricsEl = document.getElementById('nowPlayingLyrics');
+        if (lyricsEl && typeof LyricsLine !== 'undefined') {
+            LyricsLine.attach(lyricsEl, {
+                storageKey: PROJECT_SLUG + '_setting_showLyrics',
+                source: function () {
+                    if (!el.classList.contains('visible')) return null;
+                    const s = Music.getCurrentSong();
+                    return s ? { key: s.id, lyrics: s.lyrics, time: Music.getCurrentTime() } : null;
+                },
+                onShowChange: function (on) { el.classList.toggle('has-lyrics', on); },
+                // Switching the setting adds/removes the row: re-reserve.
+                onEnabledChange: function () {
+                    if (typeof Render !== 'undefined' && Render.resize) Render.resize();
+                },
+            });
+        }
+
         Music.setOnSongChange(function (song, paused) {
             // Render.resize() reserves bottom space for this chip while it's
             // visible (the grid sits slightly higher so its bottom terminal

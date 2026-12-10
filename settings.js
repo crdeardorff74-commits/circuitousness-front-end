@@ -292,7 +292,7 @@ const Settings = (function () {
     // the music playlist dropdown drives playMode (none / game playlist /
     // credits / game playlist + credits).
     let musicPlaylistEl, musicMuteBtnEl, sfxMuteBtnEl, bgToggleEl, audienceToggleEl, audienceRowEl;
-    let instrumentalToggleEl, instrumentalRowEl;
+    let instrumentalToggleEl, instrumentalRowEl, lyricsToggleEl;
     let musicVolEl, sfxVolEl, musicVolPctEl, sfxVolPctEl;
     let tileColorEl, tileFaceEl, pathColorEl, pathAlphaEl, pathWidthEl, bevelEl;
     let tileFacePctEl, pathAlphaPctEl, pathWidthPctEl, bevelPctEl;
@@ -324,6 +324,9 @@ const Settings = (function () {
         if (audienceToggleEl) audienceToggleEl.setAttribute('aria-checked', audienceReactions ? 'true' : 'false');
         if (audienceRowEl) audienceRowEl.classList.toggle('disabled', sfxMuted);
         if (instrumentalToggleEl) instrumentalToggleEl.setAttribute('aria-checked', instrumentalOnly ? 'true' : 'false');
+        if (lyricsToggleEl && typeof LyricsLine !== 'undefined') {
+            lyricsToggleEl.setAttribute('aria-checked', LyricsLine.isEnabled() ? 'true' : 'false');
+        }
         // Instrumental Only is moot when the selected mode includes the End
         // Credits pool (all-lyrics): gray the row out. aria-checked keeps
         // the raw stored preference so switching back restores the user's
@@ -379,6 +382,8 @@ const Settings = (function () {
         audienceRowEl    = document.getElementById('settingAudienceReactionsRow');
         instrumentalToggleEl = document.getElementById('settingInstrumentalOnly');
         instrumentalRowEl    = document.getElementById('settingInstrumentalOnlyRow');
+        lyricsToggleEl       = document.getElementById('settingShowLyrics');
+        if (typeof LyricsLine !== 'undefined') LyricsLine.setStorageKey(PROJECT_SLUG + '_setting_showLyrics');
         musicVolEl       = document.getElementById('settingMusicVolume');
         sfxVolEl         = document.getElementById('settingSfxVolume');
         musicVolPctEl    = document.getElementById('settingMusicVolumeDisplay');
@@ -493,6 +498,12 @@ const Settings = (function () {
                 // stray keyboard activation would still get through.
                 if (musicMode === 'credits' || musicMode === 'game_plus_credits') return;
                 setInstrumentalOnly(!instrumentalOnly);
+            });
+        }
+        if (lyricsToggleEl && typeof LyricsLine !== 'undefined') {
+            lyricsToggleEl.addEventListener('click', () => {
+                LyricsLine.setEnabled(!LyricsLine.isEnabled());
+                syncToggleUI();
             });
         }
         if (audienceToggleEl) {

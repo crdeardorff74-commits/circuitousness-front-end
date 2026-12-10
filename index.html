@@ -352,6 +352,9 @@
         <div id="nowPlaying">
             <div id="nowPlayingLabel">♪ NOW PLAYING ♪</div>
             <div id="nowPlayingTitle"></div>
+            <!-- The line being sung, when the song has timed lyrics and
+                 Settings > Show lyrics is on (lyrics-line.js, wired in music.js). -->
+            <div id="nowPlayingLyrics"></div>
             <div id="nowPlayingControls">
                 <button id="nowPlayingPrev" type="button" title="Previous">⏮</button>
                 <button id="nowPlayingPause" type="button" title="Pause">⏸</button>
@@ -789,6 +792,13 @@
                 <div class="settingsRow" id="settingInstrumentalOnlyRow">
                     <label for="settingInstrumentalOnly" data-i18n="settings.instrumentalOnly">Instrumental only</label>
                     <button id="settingInstrumentalOnly" class="toggleSwitch" type="button" role="switch" aria-checked="false"><span class="toggleKnob"></span></button>
+                </div>
+
+                <!-- Show lyrics: the sung line in the now-playing box, for
+                     songs with timed lyrics (lyrics-line.js keeps the setting). -->
+                <div class="settingsRow" id="settingShowLyricsRow">
+                    <label for="settingShowLyrics" data-i18n="settings.showLyrics">Show lyrics</label>
+                    <button id="settingShowLyrics" class="toggleSwitch" type="button" role="switch" aria-checked="true"><span class="toggleKnob"></span></button>
                 </div>
 
                 <!-- MUSIC volume row: mute button + small label + slider + %. -->
@@ -1614,7 +1624,7 @@
     </div>
 
     <!-- PAGE_VERSION must match APP_VERSION in sw.js — mismatch causes a refresh loop -->
-    <script>var PAGE_VERSION = '1.93';</script>
+    <script>var PAGE_VERSION = '1.94';</script>
     <!-- Ordered script loader. On localhost ONLY we append a cache-bust query so
          iterative JS edits show up without a hard-reload (mirrors the SW's
          localhost cache bypass in sw.js). In production the srcs stay plain +
@@ -1635,7 +1645,7 @@
         // mosaic-library.js follows mosaic.js (it calls into it) and
         // mosaic-editor.js follows both — plus potd-gen2.js, whose
         // loadIntoPlay it borrows to put a test build on screen.
-        var srcs = ['cg-sdk.js','i18n.js','controls-config.js','gamepad.js','touch-controls.js','audio.js','music.js','settings.js','credits.js','mosaic.js','mosaic-library.js','maze.js','gates.js','render.js','title-renderer.js','tooltip.js','tutorial.js','marathon.js','mode-picker.js','potd-streaks.js','potd-calendar.js','potd-gen2.js','potd.js','mosaic-editor.js','game.js','dev-mode.js','analytics.js','tracking.js','share.js','intro.js'];
+        var srcs = ['cg-sdk.js','i18n.js','controls-config.js','gamepad.js','touch-controls.js','audio.js','lyrics-line.js','music.js','settings.js','credits.js','mosaic.js','mosaic-library.js','maze.js','gates.js','render.js','title-renderer.js','tooltip.js','tutorial.js','marathon.js','mode-picker.js','potd-streaks.js','potd-calendar.js','potd-gen2.js','potd.js','mosaic-editor.js','game.js','dev-mode.js','analytics.js','tracking.js','share.js','intro.js'];
         for (var i = 0; i < srcs.length; i++) {
             document.write('<script src="' + srcs[i] + bust + '"><\/script>');
         }
