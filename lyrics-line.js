@@ -19,8 +19,9 @@
  *   el            the element the line is written into
  *   source()      → { key, lyrics, time } for the song playing now and its
  *                   position in seconds, or null when nothing is shown
- *   onShowChange(on)  optional: called when the song starts or stops having
- *                   lyrics to show (the game adds/removes a class)
+ *   onShowChange(on)  optional: true once the song's first line is sung
+ *                   (until then, and for songs without timed lyrics, false),
+ *                   so the game can keep the row collapsed till it's needed
  *   onEnabledChange(on)  optional: the setting was switched (the element
  *                   itself is hidden while it's off)
  *   storageKey    localStorage key of the on/off setting (on by default);
@@ -123,7 +124,7 @@ const LyricsLine = (() => {
     let el = null, getSource = null, onShowChange = null, onEnabledChange = null, timer = null;
     let songKey = null;      // the song the lines belong to
     let lines = null;        // its prepared lines, once fetched
-    let shown = false;       // the song has lyrics on show (onShowChange state)
+    let shown = false;       // the song's first line has been sung (onShowChange state)
     let lineIdx = -2;        // the line rendered now (-1 = none)
     let wordIdx = -2;
     let spans = [];
@@ -167,12 +168,13 @@ const LyricsLine = (() => {
                 fetchLines(key).then((ls) => {
                     if (songKey !== key || !ls) return;
                     lines = prepare(ls);
-                    setShown(lines.length > 0);
                 });
             }
         }
-        if (!lines || !lines.length || !src) return;
+        if (!lines || !lines.length || !src) { setShown(false); return; }
         const t = src.time || 0;
+        // Collapsed until the first line lights (a skip back before it collapses again).
+        setShown(t >= lines[0].t - LEAD_S);
         const idx = lineAt(lines, t);
         if (idx !== lineIdx) render(idx, idx >= 0 ? lines[idx] : null);
         if (idx < 0 || !spans.length) return;
