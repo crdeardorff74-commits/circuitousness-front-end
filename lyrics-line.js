@@ -50,6 +50,61 @@ const LyricsLine = (() => {
 
     const cache = new Map();      // key → Promise<lines | null>
 
+    // Suno's lyric text breaks lines where commas were, and keeps its stage
+    // directions in brackets beside the sung words (Ryan, 2026-12-11). So a
+    // quote loses its tag ('"Say it again' / '" he growls'), a direction can
+    // run over two lines ('[spoken' / 'Half-laughing]'), and 78 lines read
+    // like '[low vocal register] Careful what you call him'. Shown tidied,
+    // stored data untouched: bracketed words are dropped with their word
+    // times (a bracket left open carries on into the next line), a line left
+    // with nothing is dropped, and a line that starts with a closing quote
+    // is joined to the line before it.
+    const CLOSE_QUOTE = /^["”’]+(?=\s|$)/;
+    function tidy(lines) {
+        const out = [];
+        let inBracket = false;
+        for (const l of lines) {
+            if (!l || !l.x) {
+                inBracket = false;
+                if (out.length && out[out.length - 1].x) out.push({ x: '' });
+                continue;
+            }
+            const ws = l.x.split(/\s+/).filter(Boolean);
+            const hasW = l.t != null && Array.isArray(l.w) && l.w.length === ws.length;
+            const xs = [], w = [];
+            ws.forEach((word, i) => {
+                let kept = '';
+                for (const ch of word) {
+                    if (ch === '[') inBracket = true;
+                    else if (ch === ']') inBracket = false;
+                    else if (!inBracket) kept += ch;
+                }
+                if (kept) { xs.push(kept); if (hasW) w.push(l.w[i]); }
+            });
+            if (!xs.length) continue;
+            const n = { x: xs.join(' ') };
+            if (l.t != null) {
+                n.t = hasW ? w[0] : l.t;
+                if (hasW) n.w = w;
+            }
+            const prev = out[out.length - 1];
+            const q = n.x.match(CLOSE_QUOTE);
+            if (q && prev && prev.x) {
+                const rest = n.x.slice(q[0].length).trim();
+                prev.x += q[0] + (rest ? ' ' + rest : '');
+                if (rest) {
+                    if (prev.w && n.w) prev.w = prev.w.concat(n.w.slice(1));
+                    else delete prev.w;
+                }
+                if (prev.t == null && n.t != null) prev.t = n.t;
+                continue;
+            }
+            out.push(n);
+        }
+        while (out.length && !out[out.length - 1].x) out.pop();
+        return out;
+    }
+
     function fetchLines(key) {
         if (!cache.has(key)) {
             const p = fetch(`${AppConfig.AUTH_API}/api/digeratist/lyrics/${encodeURIComponent(key)}`)
@@ -75,6 +130,7 @@ const LyricsLine = (() => {
 
     /** The timed lines worth showing, in order, each with its word times cleaned up. */
     function prepare(lines) {
+        lines = tidy(lines);
         const cram = crammed(lines);
         const out = [];
         for (let i = 0; i < lines.length; i++) {
@@ -222,5 +278,5 @@ const LyricsLine = (() => {
         if (onEnabledChange) { try { onEnabledChange(enabled); } catch (e) {} }
     }
 
-    return { attach, setStorageKey, isEnabled, setEnabled, lineAt, wordAt, prepare };
+    return { attach, setStorageKey, isEnabled, setEnabled, lineAt, wordAt, prepare, tidy };
 })();
