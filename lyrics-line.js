@@ -105,6 +105,16 @@ const LyricsLine = (() => {
         return out;
     }
 
+    // A redacted word (Ryan, 2026-12-11): N3UR0LƎSE's text is binary, but
+    // "Kalamazoo" is plainly sung, so the bots' plot shows through only while
+    // they say it. Written in the line as {cover|reveal} inside one word
+    // ("{0011111001011001|Kalamazoo},"; no spaces in either half, so word
+    // times still count one word): the cover shows, and the reveal from the
+    // moment that word is sung until the line goes. Without word times it
+    // stays covered.
+    const REDACTED = /\{([^{}|]*)\|([^{}]*)\}/g;
+    function face(word, reveal) { return word.replace(REDACTED, reveal ? '$2' : '$1'); }
+
     function fetchLines(key) {
         if (!cache.has(key)) {
             const p = fetch(`${AppConfig.AUTH_API}/api/digeratist/lyrics/${encodeURIComponent(key)}`)
@@ -203,12 +213,12 @@ const LyricsLine = (() => {
             line.words.forEach((word, i) => {
                 if (i) el.appendChild(document.createTextNode(' '));
                 const s = document.createElement('span');
-                s.textContent = word;
+                s.textContent = face(word, false);
                 el.appendChild(s);
                 spans.push(s);
             });
         } else {
-            el.textContent = line.x;
+            el.textContent = face(line.x, false);
         }
         // Restart the fade-in for each new line.
         el.classList.remove('ll-on');
@@ -246,6 +256,8 @@ const LyricsLine = (() => {
         spans.forEach((s, i) => {
             s.classList.toggle('ll-sung', i < wi || (i === wi && faded));
             s.classList.toggle('ll-now', i === wi && !faded);
+            const word = line.words[i];
+            if (word.indexOf('{') >= 0) s.textContent = face(word, i <= wi);
         });
     }
 
@@ -278,5 +290,5 @@ const LyricsLine = (() => {
         if (onEnabledChange) { try { onEnabledChange(enabled); } catch (e) {} }
     }
 
-    return { attach, setStorageKey, isEnabled, setEnabled, lineAt, wordAt, prepare, tidy };
+    return { attach, setStorageKey, isEnabled, setEnabled, lineAt, wordAt, prepare, tidy, face };
 })();
