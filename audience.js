@@ -21,6 +21,13 @@
  *    the same app). Untagged visitors keep the static manifest untouched.
  *  - OUTBOUND LINKS to other Official Intelligence apps get `aud=<tag>`
  *    appended at click time, so the tag follows the person from app to app.
+ *  - EVERY OTHER QUERY PARAMETER the page was opened with is carried too
+ *    (added 2026-12-11, Ryan): `?track=false`, `?via=`, `?utm_*`, anything,
+ *    into links to other OI apps AND this site's own pages, so it follows
+ *    the person around as the site's links always seemed to. Captured at
+ *    load, before any module strips its own keys, and kept for the tab's
+ *    session (a reload whose URL was stripped keeps carrying it). A key the
+ *    link already has wins. Never carried: credentials (token, code, ...).
  *
  * Plain script, no dependencies; load right after config.js. Exposes
  * `Audience.get()` → the tag string, or null for general traffic.
@@ -73,6 +80,62 @@ const Audience = (() => {
         return v;
     })();
 
+    // ── Every other parameter (2026-12-11) ──
+    const NEVER_FORWARD = /^(aud|token|access_token|refresh_token|id_token|code|state|password|secret|key|auth|session)$/i;
+    const FWD_KEY = slug + '_forward_v1';
+    const forward = (function () {
+        if (typeof location === 'undefined') return [];
+        let pairs = [];
+        try {
+            new URLSearchParams(location.search || '').forEach(function (v, k) {
+                if (!NEVER_FORWARD.test(k)) pairs.push([k, v]);
+            });
+        } catch (e) {}
+        try {
+            if (pairs.length) sessionStorage.setItem(FWD_KEY, JSON.stringify(pairs));
+            else {
+                const saved = JSON.parse(sessionStorage.getItem(FWD_KEY) || '[]');
+                if (Array.isArray(saved)) {
+                    pairs = saved.filter(function (p) {
+                        return Array.isArray(p) && p.length === 2 && !NEVER_FORWARD.test(String(p[0]));
+                    }).map(function (p) { return [String(p[0]), String(p[1])]; });
+                }
+            }
+        } catch (e) { /* storage blocked: this load's own parameters only */ }
+        return pairs;
+    })();
+
+    // An OI page: another app, or this site itself (not the static hosts).
+    function isOiPage(u) {
+        if (!u || (u.protocol !== 'https:' && u.protocol !== 'http:')) return false;
+        if (typeof location !== 'undefined' && u.origin === location.origin) return true;
+        const h = u.hostname.toLowerCase();
+        if (NON_APP_HOSTS.indexOf(h) !== -1) return false;
+        return h === OI_ROOT || h.endsWith('.' + OI_ROOT);
+    }
+
+    function withParams(href) {
+        if (!href || (!tag && !forward.length)) return href;
+        let u;
+        try { u = new URL(href, typeof location !== 'undefined' ? location.href : undefined); }
+        catch (e) { return href; }
+        let changed = false;
+        if (forward.length && isOiPage(u)) {
+            const had = {};
+            u.searchParams.forEach(function (v, k) { had[k] = true; });
+            forward.forEach(function (p) {
+                if (had[p[0]]) return;
+                u.searchParams.append(p[0], p[1]);
+                changed = true;
+            });
+        }
+        if (tag && isOiAppUrl(u) && !u.searchParams.has(PARAM)) {
+            u.searchParams.set(PARAM, tag);
+            changed = true;
+        }
+        return changed ? u.toString() : href;
+    }
+
     function isOiAppUrl(u) {
         if (!u || (u.protocol !== 'https:' && u.protocol !== 'http:')) return false;
         const h = u.hostname.toLowerCase();
@@ -96,14 +159,17 @@ const Audience = (() => {
     // Rewrite at interaction time, so links rendered later (blog posts,
     // credits, menus built in JS) are covered without a DOM scan.
     function onLinkInteraction(e) {
-        if (!tag) return;
+        if (!tag && !forward.length) return;
         let el = e.target;
         while (el && el.nodeType === 1 && el.tagName !== 'A') el = el.parentNode;
-        if (!el || el.tagName !== 'A' || !el.getAttribute('href')) return;
-        const next = withTag(el.href);
+        if (!el || el.tagName !== 'A') return;
+        const raw = el.getAttribute('href');
+        // In-page links ("#", "#section") and script buttons stay as written.
+        if (!raw || raw.charAt(0) === '#') return;
+        const next = withParams(el.href);
         if (next !== el.href) el.href = next;
     }
-    if (tag && typeof document !== 'undefined' && document.addEventListener) {
+    if ((tag || forward.length) && typeof document !== 'undefined' && document.addEventListener) {
         ['mousedown', 'touchstart', 'keydown', 'click', 'auxclick', 'contextmenu'].forEach(function (t) {
             document.addEventListener(t, onLinkInteraction, { capture: true, passive: true });
         });
@@ -149,5 +215,6 @@ const Audience = (() => {
     return {
         get: function () { return tag; },
         withTag: withTag,
+        withParams: withParams,
     };
 })();
