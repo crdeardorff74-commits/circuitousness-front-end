@@ -539,6 +539,19 @@
                 <!-- Takes How to Solve's place for returning players (html.returning-player).
                      Clicks are counted with the credits links, as "menu-soundtrack". -->
                 <a id="menuSoundtrackBtn" data-credit-link="menu-soundtrack" href="https://digeratist.official-intelligence.art/?aud=circ" target="_blank" rel="noopener"><span class="btnIcon" aria-hidden="true">🎵</span> <span data-i18n="menu.soundtrack">Soundtrack</span></a>
+                <!-- A tagged player (?aud=fam, ...) keeps their own tag: the link's
+                     aud=circ would replace it in Digeratist, which remembers the last
+                     one, and hide the playlists meant for them. -->
+                <script>
+                (function () {
+                    var tag = (typeof Audience !== 'undefined') && Audience.get();
+                    if (!tag) return;
+                    var a = document.getElementById('menuSoundtrackBtn');
+                    var u = new URL(a.href);
+                    u.searchParams.set('aud', tag);
+                    a.href = u.toString();
+                })();
+                </script>
                 <button id="menuLeaderboardBtn" type="button"><span class="btnIcon" aria-hidden="true">🏆</span> <span data-i18n="marathon.leaderboards">Leaderboards</span></button>
                 <button id="menuCreditsBtn" type="button"><span class="btnIcon" aria-hidden="true">🎬</span> <span data-i18n="credits.menuButton">Credits</span></button>
             </div>
@@ -1635,7 +1648,7 @@
     </div>
 
     <!-- PAGE_VERSION must match APP_VERSION in sw.js — mismatch causes a refresh loop -->
-    <script>var PAGE_VERSION = '2.01';</script>
+    <script>var PAGE_VERSION = '2.02';</script>
     <!-- Ordered script loader. On localhost ONLY we append a cache-bust query so
          iterative JS edits show up without a hard-reload (mirrors the SW's
          localhost cache bypass in sw.js). In production the srcs stay plain +
