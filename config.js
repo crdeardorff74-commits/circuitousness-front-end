@@ -119,6 +119,26 @@ function isFirstVisitBrowser() {
     } catch (e) { return false; }
 }
 
+// "Returning player" = this browser first played on an EARLIER calendar day
+// (local time). Their menu shows Soundtrack in place of How to Solve.
+// Call once per page load, before the first-visit flag can be consumed.
+// The day is re-stamped on every load until the browser has played, so
+// looking at the intro one day and playing the next doesn't count. A
+// browser that has played but has no stamp predates this (2026-12-18):
+// it counts as returning. Storage blocked: not returning.
+const FIRST_PLAY_DAY_KEY = PROJECT_SLUG + '_firstPlayDay_v1';
+function isReturningDayBrowser() {
+    try {
+        const d = new Date();
+        const today = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+        if (isFirstVisitBrowser()) {
+            localStorage.setItem(FIRST_PLAY_DAY_KEY, today);
+            return false;
+        }
+        return localStorage.getItem(FIRST_PLAY_DAY_KEY) !== today;
+    } catch (e) { return false; }
+}
+
 // Canonical public URL for share links. window.location is unreliable on
 // itch.io — the game runs in a CDN iframe, so location is an opaque CDN URL
 // rather than the listing page — so every share/copy-link action uses this
